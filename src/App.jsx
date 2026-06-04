@@ -1,122 +1,207 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useState } from "react";
 
-function App() {
-  const [count, setCount] = useState(0)
+import {
+  useAccount,
+  useWriteContract,
+  useWaitForTransactionReceipt
+} from "wagmi";
+
+import toast from "react-hot-toast";
+
+import Navbar from "./components/Navbar";
+import CreateWorkshop from "./components/CreateWorkshop";
+import WorkshopCard from "./components/WorkshopCard";
+
+import {
+  CONTRACT_ADDRESS,
+  workshopAbi
+} from "./abi/workshopAbi";
+
+import {
+  useWorkshopCount,
+  useWorkshop,
+  useCheckStatus
+} from "./hooks/useWorkshop";
+
+export default function App() {
+
+  const { address } = useAccount();
+
+  const [ids, setIds] = useState([]);
+
+  const {
+    data: workshopCount,
+    refetch
+  } = useWorkshopCount();
+
+  useEffect(() => {
+
+    if (!workshopCount) return;
+
+    const arr = [];
+
+    for (
+      let i = 1;
+      i <= Number(workshopCount);
+      i++
+    ) {
+      arr.push(i);
+    }
+
+    setIds(arr);
+
+  }, [workshopCount]);
+
+  const {
+    writeContractAsync
+  } = useWriteContract();
+
+  const createWorkshop = async (name) => {
+
+    try {
+
+      const hash =
+        await writeContractAsync({
+          abi: workshopAbi,
+          address: CONTRACT_ADDRESS,
+          functionName:
+            "createWorkshop",
+          args: [name]
+        });
+
+      toast.loading(
+        "Creating workshop...",
+        {
+          id: hash
+        }
+      );
+
+      return hash;
+
+    } catch (err) {
+
+      toast.error(err.shortMessage);
+
+    }
+  };
+
+  const checkIn = async (id) => {
+
+    try {
+
+      const hash =
+        await writeContractAsync({
+          abi: workshopAbi,
+          address: CONTRACT_ADDRESS,
+          functionName: "checkIn",
+          args: [id]
+        });
+
+      toast.loading(
+        "Checking in...",
+        {
+          id: hash
+        }
+      );
+
+      return hash;
+
+    } catch (err) {
+
+      toast.error(err.shortMessage);
+
+    }
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div>
 
-      <div className="ticks"></div>
+      <Navbar />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <div className="container">
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        <CreateWorkshop
+          onCreate={createWorkshop}
+        />
+
+        <div className="grid">
+
+          {
+            ids.map((id) => (
+              <WorkshopItem
+                key={id}
+                id={id}
+                address={address}
+                onCheckIn={checkIn}
+                reload={refetch}
+              />
+            ))
+          }
+
+        </div>
+
+      </div>
+
+    </div>
+  );
 }
 
-export default App
+function WorkshopItem({
+  id,
+  address,
+  onCheckIn,
+  reload
+}) {
+
+  const {
+    data: workshop,
+    refetch
+  } = useWorkshop(id);
+
+  const {
+    data: checkedIn,
+    refetch: reloadCheck
+  } = useCheckStatus(
+    id,
+    address
+  );
+
+  useEffect(() => {
+
+    refetch();
+    reloadCheck();
+
+  }, []);
+
+  if (!workshop) return null;
+
+  return (
+    <WorkshopCard
+      workshop={{
+        id:
+          Number(workshop[0]),
+        name:
+          workshop[1],
+        creator:
+          workshop[2],
+        checkInCount:
+          Number(workshop[3])
+      }}
+      checkedIn={checkedIn}
+      onCheckIn={async () => {
+
+        await onCheckIn(id);
+
+        await refetch();
+
+        await reload();
+
+        await reloadCheck();
+
+        toast.success(
+          "Updated successfully"
+        );
+      }}
+    />
+  );
+}
